@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fort Harlow Military Log | Moderator Application</title>
+<style>
+  :root{color-scheme:light;--bg:#e6e9ee;--sheet:#fff;--ink:#142033;--muted:#55637a;--line:#b9c2d0;--blue:#1d5fd1;--bad:#b3261e}
+  @media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1621;--sheet:#182232;--ink:#e8edf5;--muted:#9fadc2;--line:#35445c;--blue:#3b7ff0;--bad:#ff8a80}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;padding:24px 12px}
+  main{max-width:680px;margin:auto;background:var(--sheet);border-top:8px solid var(--blue);padding:28px 22px}
+  h1{font:700 2rem/1.15 "Arial Narrow","Roboto Condensed",system-ui,sans-serif;margin:0 0 6px}
+  h2{font-size:1.15rem;margin:30px 0 0;padding-bottom:6px;border-bottom:2px solid var(--line)}
+  p{margin:0;color:var(--muted)}
+  label{display:block;font-weight:600;margin:18px 0 6px}
+  input,textarea{width:100%;padding:10px;font:inherit;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:3px}
+  textarea{min-height:100px;resize:vertical}
+  :focus-visible{outline:3px solid var(--blue);outline-offset:1px}
+  button{margin-top:26px;width:100%;padding:13px;font:600 1rem system-ui,sans-serif;color:#fff;background:var(--blue);border:0;border-radius:3px;cursor:pointer}
+  button:disabled{opacity:.6;cursor:default}
+  #status{margin-top:14px;font-weight:600;color:var(--ink)}
+  #status.bad{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Fort Harlow Military Log</h1>
+  <p>Moderator application. Answer every question honestly and in your own words.</p>
+
+  <form id="app">
+    <h2>About you</h2>
+    <div id="about"></div>
+    <h2>Questions</h2>
+    <div id="questions"></div>
+    <button type="submit" id="send">Send application</button>
+    <p id="status" role="status"></p>
+  </form>
+</main>
+
+<script>
+const WEBHOOK = "https://discord.com/api/webhooks/1582854648560095292/3l5wWRtfMOVBdydZ3W7KyuZzsOYv5rd2HtPCC9oBxZEBBs6duSOx7XdmoX7vk3Uc9Loa";
+
+// [label, long answer?, max characters]. Edit these to change the form.
+const ABOUT = [
+  ["Discord username", false, 40],
+  ["Roblox username", false, 20],
+  ["Time zone", false, 40],
+  ["How many hours a week can you moderate?", false, 40]
+];
+const QUESTIONS = [
+  ["Why do you want to be a moderator for Fort Harlow?", true, 500],
+  ["What moderation or staff experience do you have?", true, 500],
+  ["What is a military log used for, and what should a good one include?", true, 500],
+  ["A member is spamming and ignoring warnings. What do you do?", true, 500],
+  ["A higher rank is abusing their power. How do you handle it?", true, 500],
+  ["Your friend breaks a rule. What do you do?", true, 500],
+  ["Someone sends you a log with weak or edited proof. What do you do?", true, 500],
+  ["Why should we pick you over other applicants?", true, 500]
+];
+
+function build(list, box, prefix) {
+  list.forEach(([text, long, max], i) => {
+    const label = document.createElement("label");
+    const input = document.createElement(long ? "textarea" : "input");
+    input.id = label.htmlFor = prefix + i;
+    label.textContent = text;
+    input.maxLength = max;
+    input.required = true;
+    box.append(label, input);
+  });
+}
+build(ABOUT, document.getElementById("about"), "a");
+build(QUESTIONS, document.getElementById("questions"), "q");
+
+const form = document.getElementById("app");
+const button = document.getElementById("send");
+const status = document.getElementById("status");
+const COOLDOWN = 10 * 60 * 1000;
+
+function say(msg, bad) {
+  status.textContent = msg;
+  status.className = bad ? "bad" : "";
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  let last = 0;
+  try { last = Number(localStorage.getItem("fhApplied")) || 0; } catch {}
+  if (Date.now() - last < COOLDOWN) return say("You already applied. Wait 10 minutes before sending another.", true);
+
+  const fields = [];
+  for (const [list, prefix] of [[ABOUT, "a"], [QUESTIONS, "q"]]) {
+    for (let i = 0; i < list.length; i++) {
+      const value = document.getElementById(prefix + i).value.trim();
+      if (!value) return say("Fill in: " + list[i][0], true);
+      fields.push({ name: list[i][0], value, inline: prefix === "a" });
+    }
+  }
+
+  button.disabled = true;
+  say("Sending…");
+
+  try {
+    const res = await fetch(WEBHOOK + "?wait=true", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: "Fort Harlow Applications",
+        allowed_mentions: { parse: [] }, // stops applicants pinging @everyone
+        embeds: [{
+          title: "New moderator application",
+          color: 0x1F6FEB,
+          fields,
+          footer: { text: "Fort Harlow Military Log" },
+          timestamp: new Date().toISOString()
+        }]
+      })
+    });
+    if (!res.ok) throw new Error("Discord returned " + res.status);
+    try { localStorage.setItem("fhApplied", Date.now()); } catch {}
+    form.reset();
+    say("Application sent. Staff will review it.");
+  } catch (err) {
+    say("Your application didn't send (" + err.message + "). Your answers are still here, so try again.", true);
+  } finally {
+    button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
